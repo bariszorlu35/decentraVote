@@ -1,0 +1,39 @@
+services:
+  ganache:
+    image: trufflesuite/ganache:latest
+    command:
+      [
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8545",
+        "--wallet.mnemonic",
+        "${GANACHE_MNEMONIC:-candy maple cake sugar pudding cream honey rich smooth crumble sweet treat}",
+        "--chain.chainId",
+        "1337"
+      ]
+    ports:
+      - "8545:8545"
+
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - CHAIN_RPC_URL=http://ganache:8545
+      - CHAIN_ID=1337
+      - GANACHE_MNEMONIC=${GANACHE_MNEMONIC:-candy maple cake sugar pudding cream honey rich smooth crumble sweet treat}
+      # Eğer Ganache GUI (host'ta 127.0.0.1:7545) kullanacaksan:
+      # - CHAIN_RPC_URL=http://host.docker.internal:7545
+      # - RELAYER_PRIVATE_KEY=0x...
+      # Demo admin şifresi (seçimi bitir/sıfırla gibi endpoint'ler için)
+      - ADMIN_SECRET=${ADMIN_SECRET:-demo}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - ganache
+    volumes:
+      - ./backend/data:/app/backend/data
+

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>dVote - ID Verification + Blockchain Voting (Demo)</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div class="titles">
+          <div class="title">dVote (Demo)</div>
+          <div class="subtitle">ID verification off-chain • Votes on Ganache/Blockchain</div>
+        </div>
+      </div>
+      <div class="headerRight">
+        <button class="btn" id="mmBtn" type="button">Connect MetaMask</button>
+        <div class="pill" id="chainPill">Connecting…</div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="card">
+        <h2>1) Verify Turkish ID Number (TCKN) (Off-chain)</h2>
+        <p class="muted">
+          Note: This screen <b>does not connect to real government services</b>. It only performs 11-digit +
+          checksum validation and checks against the built-in mock list.
+        </p>
+
+        <form id="verifyForm" class="row">
+          <label class="field">
+            <span class="label">Turkish ID Number (TCKN)</span>
+            <input
+              id="tcInput"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="11 digits"
+              maxlength="11"
+            />
+          </label>
+          <button class="btn primary" type="submit">Verify</button>
+        </form>
+
+        <div id="tokenBox" class="tokenBox hidden">
+          <div class="tokenRow">
+            <div>
+              <div class="label">Voting Auth Token</div>
+              <div class="muted small">Anonymous & single-use. The ID is never written/matched on-chain.</div>
+            </div>
+            <button class="btn" id="copyTokenBtn" type="button">Copy</button>
+          </div>
+          <pre id="tokenValue" class="tokenValue"></pre>
+          <div class="muted small">
+            The token is stored in your browser (localStorage). You can clear it with “Delete Token”.
+          </div>
+          <div class="row">
+            <button class="btn danger" id="clearTokenBtn" type="button">Delete Token</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="voteCard">
+        <h2>2) Vote (On-chain)</h2>
+        <p class="muted">
+          Your vote is written to a smart contract and the transaction is sent <b>by you via MetaMask</b>.
+          The contract only sees <b>tokenHash</b>; your ID number is never written on-chain.
+        </p>
+
+        <div class="row">
+          <button class="btn primary" id="voteA" type="button">Candidate A</button>
+          <button class="btn primary" id="voteB" type="button">Candidate B</button>
+        </div>
+        <div class="muted small" id="voteHint">
+          To vote, verify your ID and get a token first.
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>3) Results</h2>
+        <div class="results">
+          <div class="result">
+            <div class="label">Candidate A</div>
+            <div class="big" id="resA">-</div>
+          </div>
+          <div class="result">
+            <div class="label">Candidate B</div>
+            <div class="big" id="resB">-</div>
+          </div>
+          <div class="result">
+            <div class="label">Status</div>
+            <div class="big" id="resEnded">-</div>
+          </div>
+        </div>
+        <div class="muted small">
+          Results will keep changing until the election ends. For the demo, use the “End Election” button below.
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Demo Admin (End Election)</h2>
+        <p class="muted">
+          This section exists for the assignment demo. In a real system, admin access must be designed more securely.
+        </p>
+        <div class="row">
+          <label class="field">
+            <span class="label">Admin Secret</span>
+            <input id="adminSecret" type="password" placeholder="Default: demo" />
+          </label>
+          <button class="btn" id="endBtn" type="button">End Election</button>
+          <button class="btn primary" id="newElectionBtn" type="button">Start New Election</button>
+          <button class="btn danger" id="resetBtn" type="button">Reset Off-chain Data</button>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast hidden" id="toast"></div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
+
+

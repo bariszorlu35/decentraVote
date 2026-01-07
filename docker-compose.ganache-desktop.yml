@@ -1,0 +1,26 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      # Ganache Desktop RPC (host üzerinde)
+      - CHAIN_RPC_URL=http://host.docker.internal:7545
+      # Chain ID uyuşmazsa backend sadece uyarı basar; istersen burayı eth_chainId ile öğrendiğin değere göre güncelle.
+      - CHAIN_ID=1337
+      # Ganache Desktop HARDFORK=MERGE ise, Solidity 0.8.20+ bytecode deploy ederken invalid opcode alabilirsin.
+      # Bu yüzden kontratı Paris EVM hedefiyle derliyoruz:
+      - SOLC_EVM_VERSION=paris
+      # Ganache Desktop'tan bir hesabın private key'ini host env olarak ver (ör: RELAYER_PRIVATE_KEY=0x...):
+      - RELAYER_PRIVATE_KEY=${RELAYER_PRIVATE_KEY}
+      - ADMIN_SECRET=${ADMIN_SECRET:-demo}
+    ports:
+      - "3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./backend/data:/app/backend/data
+
+
