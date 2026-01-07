@@ -45,10 +45,24 @@ It is built for local development using **Ganache** and **MetaMask**.
 
 > Note: there is also a `backup/` folder in this repository. It is not required to run the demo.
 
-### Prerequisites
+### Prerequisites (Expanded)
 
-- Docker Desktop (recommended)
+Recommended (easiest path):
+
+- Docker Desktop (includes Docker Compose v2)
+- Ganache
 - MetaMask browser extension
+
+If you want to run without Docker:
+
+- Node.js 20+ (Dockerfile uses Node 20)
+- npm (comes with Node) or yarn/pnpm
+- Git
+
+Optional tools:
+
+- Ganache Desktop (RPC 7545) if you prefer GUI; otherwise use the Docker Ganache (RPC 8545)
+- A modern browser (Chrome/Brave/Firefox) for MetaMask
 
 ### Quick start (Docker Ganache — recommended)
 
