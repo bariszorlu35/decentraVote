@@ -1,7 +1,6 @@
-````markdown
 ## dVote — Off-chain ID Verification + On-chain Voting (Demo)
 
-dVote is a small demo project that combines **off-chain identity number checks** with **on-chain voting**.
+dVote is a small demo project that combines **off-chain identity number checks** with **on-chain voting**.  
 It is built for local development using **Ganache** and **MetaMask**.
 
 ### What this demo does
@@ -168,5 +167,3 @@ To keep the project small and focused, this demo intentionally avoids:
 - **How it's implemented (demo):** During verification the backend checks the provided `tc` value and, if a wallet address is already associated with that `tc`, it will not issue a new token. This prevents the same TCKN being used from multiple wallets.
 - **Privacy:** The TCKN is never written to the blockchain; it is kept off-chain (e.g. `backend/data/state.json`) for mapping and token management. On-chain transactions include only an anonymous `tokenHash`.
 - **Limitations:** This repository is a demo — in production, such mapping and identity verification require legal, secure, and privacy-preserving approaches (KVKK/PDPA compliance, reputable KYC providers, zero-knowledge proofs, etc.).
-
-````
