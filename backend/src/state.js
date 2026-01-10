@@ -29,6 +29,10 @@ function getState() {
   return readJson(STATE_PATH, {
     // tcHash -> { issuedAt }
     verifiedTcHashes: {},
+    // tcHash -> walletAddress (checksum)
+    tcToWallet: {},
+    // walletAddress (checksum) -> tcHash
+    walletToTc: {},
     // token -> { tokenHash, used, issuedAt, usedAt }
     tokens: {}
   });

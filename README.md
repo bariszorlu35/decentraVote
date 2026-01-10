@@ -1,3 +1,4 @@
+````markdown
 ## dVote — Off-chain ID Verification + On-chain Voting (Demo)
 
 dVote is a small demo project that combines **off-chain identity number checks** with **on-chain voting**.
@@ -160,3 +161,12 @@ To keep the project small and focused, this demo intentionally avoids:
 - **Storing personal data on-chain** (only `tokenHash` is used on-chain)
 - **Centralized voting relayers** (the backend does not send vote transactions; users vote via MetaMask)
 - **Production-grade auth & secrets** (no proper admin auth, secret rotation, rate limiting, etc.)
+
+### 1 TC = 1 Wallet (Brief)
+
+- **Purpose:** Explains the principle of mapping one Turkish ID number (TCKN) to a single wallet. In this demo the goal is to ensure each real or mock TCKN is associated with only one wallet address so that each identity can cast only one vote.
+- **How it's implemented (demo):** During verification the backend checks the provided `tc` value and, if a wallet address is already associated with that `tc`, it will not issue a new token. This prevents the same TCKN being used from multiple wallets.
+- **Privacy:** The TCKN is never written to the blockchain; it is kept off-chain (e.g. `backend/data/state.json`) for mapping and token management. On-chain transactions include only an anonymous `tokenHash`.
+- **Limitations:** This repository is a demo — in production, such mapping and identity verification require legal, secure, and privacy-preserving approaches (KVKK/PDPA compliance, reputable KYC providers, zero-knowledge proofs, etc.).
+
+````

@@ -53,6 +53,23 @@ function createToken() {
   return crypto.randomBytes(24).toString("base64url");
 }
 
+function normalizeAddress(input) {
+  try {
+    return ethers.getAddress(String(input || "").trim());
+  } catch {
+    return null;
+  }
+}
+
+function normalizeState(state) {
+  const s = state && typeof state === "object" ? state : {};
+  if (!s.verifiedTcHashes || typeof s.verifiedTcHashes !== "object") s.verifiedTcHashes = {};
+  if (!s.tcToWallet || typeof s.tcToWallet !== "object") s.tcToWallet = {};
+  if (!s.walletToTc || typeof s.walletToTc !== "object") s.walletToTc = {};
+  if (!s.tokens || typeof s.tokens !== "object") s.tokens = {};
+  return s;
+}
+
 function adminOk(req) {
   const header = req.header("x-admin-secret");
   const bodySecret = req.body?.secret;
@@ -144,6 +161,14 @@ async function main() {
 
   app.post("/api/verify", (req, res) => {
     const tc = String(req.body?.tc || "").trim();
+    const voterAddress = normalizeAddress(req.body?.address);
+
+    if (!voterAddress) {
+      return res.status(400).json({
+        ok: false,
+        error: "Wallet address is required. Please connect MetaMask and retry."
+      });
+    }
 
     if (!isValidTckn(tc)) {
       return res.status(400).json({
@@ -160,7 +185,7 @@ async function main() {
     }
 
     const tcHash = sha256Hex(tc);
-    const state = getState();
+    const state = normalizeState(getState());
     if (state.verifiedTcHashes[tcHash]) {
       return res.status(409).json({
         ok: false,
@@ -168,11 +193,21 @@ async function main() {
       });
     }
 
+    // 1 TC = 1 cüzdan (seçim boyunca): aynı cüzdan başka TC ile tekrar doğrulama yapamasın
+    if (state.walletToTc?.[voterAddress]) {
+      return res.status(409).json({
+        ok: false,
+        error: "This wallet is already linked to a verified ID number for this election."
+      });
+    }
+
     const token = createToken();
     const tokenHash = ethers.keccak256(ethers.toUtf8Bytes(token));
 
-    state.verifiedTcHashes[tcHash] = { issuedAt: nowIso() };
-    state.tokens[token] = { tokenHash, issuedAt: nowIso() };
+    state.verifiedTcHashes[tcHash] = { issuedAt: nowIso(), wallet: voterAddress };
+    state.tcToWallet[tcHash] = voterAddress;
+    state.walletToTc[voterAddress] = tcHash;
+    state.tokens[token] = { tokenHash, issuedAt: nowIso(), wallet: voterAddress };
     setState(state);
 
     return res.json({
@@ -189,6 +224,7 @@ async function main() {
       const token = String(req.body?.token || "").trim();
       const candidateRaw = String(req.body?.candidate || "").trim().toUpperCase();
       const candidate = candidateRaw === "A" ? 0 : candidateRaw === "B" ? 1 : null;
+      const voterAddress = normalizeAddress(req.body?.address);
 
       if (!token) {
         return res.status(400).json({ ok: false, error: "Token is required." });
@@ -198,16 +234,30 @@ async function main() {
           .status(400)
           .json({ ok: false, error: "Candidate must be A or B." });
       }
+      if (!voterAddress) {
+        return res.status(400).json({ ok: false, error: "Wallet address is required." });
+      }
 
       const state = getState();
-      const record = state.tokens[token];
+      const record = normalizeState(state).tokens[token];
       if (!record) {
         return res.status(401).json({ ok: false, error: "Token not found." });
+      }
+      if (record.wallet && record.wallet !== voterAddress) {
+        return res.status(409).json({
+          ok: false,
+          error: "This token is linked to a different wallet address."
+        });
       }
 
       const ended = await contract.electionEnded();
       if (ended) {
         return res.status(409).json({ ok: false, error: "Election has ended." });
+      }
+
+      const walletAlreadyVoted = await contract.hasVoted(voterAddress);
+      if (walletAlreadyVoted) {
+        return res.status(409).json({ ok: false, error: "This wallet has already voted." });
       }
 
       const alreadyUsed = await contract.usedTokenHashes(record.tokenHash);
@@ -217,8 +267,8 @@ async function main() {
 
       const contractAddress = await contract.getAddress();
       const msgHash = ethers.solidityPackedKeccak256(
-        ["address", "uint256", "bytes32", "uint8"],
-        [contractAddress, chainId, record.tokenHash, candidate]
+        ["address", "uint256", "bytes32", "uint8", "address"],
+        [contractAddress, chainId, record.tokenHash, candidate, voterAddress]
       );
       const signature = await wallet.signMessage(ethers.getBytes(msgHash));
 
@@ -277,7 +327,7 @@ async function main() {
     try {
       const fresh = await deployNewElectionContract();
       // Off-chain doğrulama/token verisini de sıfırla (yeni seçim temiz başlasın)
-      setState({ verifiedTcHashes: {}, tokens: {} });
+      setState({ verifiedTcHashes: {}, tcToWallet: {}, walletToTc: {}, tokens: {} });
 
       return res.json({ ok: true, contractAddress: fresh.address });
     } catch (e) {
@@ -292,7 +342,7 @@ async function main() {
       return res.status(401).json({ ok: false, error: "Unauthorized." });
     }
 
-    setState({ verifiedTcHashes: {}, tokens: {} });
+    setState({ verifiedTcHashes: {}, tcToWallet: {}, walletToTc: {}, tokens: {} });
     return res.json({ ok: true });
   });
 

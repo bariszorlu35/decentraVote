@@ -201,9 +201,17 @@ async function onVerify(e) {
   e.preventDefault();
   const tc = $("tcInput").value.trim();
   try {
+    if (!state.mm.available) {
+      toast("MetaMask is required to verify and bind your wallet.");
+      return;
+    }
+    if (!state.mm.account) {
+      await connectMetamask();
+      if (!state.mm.account) return;
+    }
     const out = await api("/api/verify", {
       method: "POST",
-      body: JSON.stringify({ tc })
+      body: JSON.stringify({ tc, address: state.mm.account })
     });
     setToken(out.token);
     toast("Verification successful. Token created.");
@@ -231,7 +239,7 @@ async function onVote(candidate) {
   try {
     const out = await api("/api/vote-auth", {
       method: "POST",
-      body: JSON.stringify({ token: state.token, candidate })
+      body: JSON.stringify({ token: state.token, candidate, address: state.mm.account })
     });
 
     const st = state.lastStatus;
@@ -357,8 +365,13 @@ setMmButtonLabel();
 if (state.mm.available) {
   const { ethereum } = window;
   ethereum.on?.("accountsChanged", (accounts) => {
+    const prev = state.mm.account;
     state.mm.account = (accounts && accounts[0]) || "";
     setMmButtonLabel();
+    if (state.token && prev && state.mm.account && prev !== state.mm.account) {
+      setToken("");
+      toast("MetaMask account changed. Token cleared.");
+    }
     refreshStatus();
   });
   ethereum.on?.("chainChanged", (chainIdHex) => {
