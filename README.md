@@ -1,6 +1,6 @@
 ## dVote — Off-chain ID Verification + On-chain Voting (Demo)
 
-dVote is a small demo project that combines **off-chain identity number checks** with **on-chain voting**.  
+dVote is a small demo project that combines **off-chain identity number checks** with **on-chain voting**.
 It is built for local development using **Ganache** and **MetaMask**.
 
 ### What this demo does
@@ -102,6 +102,16 @@ The backend reads these env vars (defaults shown):
 - **`SOLC_EVM_VERSION`**: `shanghai` (use `paris` for older Ganache Desktop hardforks)
 - **`ADMIN_SECRET`**: `demo` (used by admin endpoints)
 
+Optional MySQL persistence (recommended if you expect concurrent requests):
+
+- **`MYSQL_HOST`**: when set, backend stores TC↔wallet links + tokens in MySQL (tables are auto-created)
+- **`MYSQL_PORT`**: `3306`
+- **`MYSQL_DATABASE`**: `dvote`
+- **`MYSQL_USER`** / **`MYSQL_PASSWORD`**: MySQL credentials
+- **`MYSQL_URL`** (optional): connection string alternative to host/user/pass vars
+- **`MYSQL_DISABLED`** (optional): set to `true`/`1` to force-disable MySQL even if host/url is set
+- **`MYSQL_INIT_RETRIES`** / **`MYSQL_INIT_RETRY_DELAY_MS`** (optional): startup wait for MySQL
+
 ### Demo flow
 
 1. 🌐 Open the UI at `http://localhost:3000`
@@ -160,10 +170,3 @@ To keep the project small and focused, this demo intentionally avoids:
 - **Storing personal data on-chain** (only `tokenHash` is used on-chain)
 - **Centralized voting relayers** (the backend does not send vote transactions; users vote via MetaMask)
 - **Production-grade auth & secrets** (no proper admin auth, secret rotation, rate limiting, etc.)
-
-### 1 TC = 1 Wallet (Brief)
-
-- **Purpose:** Explains the principle of mapping one Turkish ID number (TCKN) to a single wallet. In this demo the goal is to ensure each real or mock TCKN is associated with only one wallet address so that each identity can cast only one vote.
-- **How it's implemented (demo):** During verification the backend checks the provided `tc` value and, if a wallet address is already associated with that `tc`, it will not issue a new token. This prevents the same TCKN being used from multiple wallets.
-- **Privacy:** The TCKN is never written to the blockchain; it is kept off-chain (e.g. `backend/data/state.json`) for mapping and token management. On-chain transactions include only an anonymous `tokenHash`.
-- **Limitations:** This repository is a demo — in production, such mapping and identity verification require legal, secure, and privacy-preserving approaches (KVKK/PDPA compliance, reputable KYC providers, zero-knowledge proofs, etc.).

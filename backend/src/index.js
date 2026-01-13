@@ -7,6 +7,7 @@ const { ethers } = require("ethers");
 const { isValidTckn, sha256Hex } = require("./tckn");
 const { getState, setState, getContractInfo, setContractInfo } = require("./state");
 const { getWalletFromMnemonic, ensureDeployed } = require("./chain");
+const mysqlStore = require("./mysqlStore");
 
 const PORT = Number(process.env.PORT || 3000);
 const CHAIN_RPC_URL = process.env.CHAIN_RPC_URL || "http://127.0.0.1:8545";
@@ -118,6 +119,16 @@ async function main() {
   let contract = deployed.contract;
   let contractAbi = deployed.abi;
 
+  // Optional MySQL persistence (TC↔wallet + token records)
+  if (mysqlStore.isEnabled()) {
+    await mysqlStore.initSchema();
+    // eslint-disable-next-line no-console
+    console.log("[mysql] schema ready");
+  } else {
+    // eslint-disable-next-line no-console
+    console.log("[mysql] disabled (set MYSQL_HOST or MYSQL_URL to enable)");
+  }
+
   // --- API ---
   async function deployNewElectionContract() {
     // Yeni kontrat deploy edip contract.json'ı günceller (eski kontrat zincirde kalır)
@@ -159,7 +170,7 @@ async function main() {
     });
   });
 
-  app.post("/api/verify", (req, res) => {
+  app.post("/api/verify", async (req, res) => {
     const tc = String(req.body?.tc || "").trim();
     const voterAddress = normalizeAddress(req.body?.address);
 
@@ -185,30 +196,60 @@ async function main() {
     }
 
     const tcHash = sha256Hex(tc);
-    const state = normalizeState(getState());
-    if (state.verifiedTcHashes[tcHash]) {
-      return res.status(409).json({
-        ok: false,
-        error: "This ID number has already been verified (only once allowed)."
-      });
-    }
-
-    // 1 TC = 1 cüzdan (seçim boyunca): aynı cüzdan başka TC ile tekrar doğrulama yapamasın
-    if (state.walletToTc?.[voterAddress]) {
-      return res.status(409).json({
-        ok: false,
-        error: "This wallet is already linked to a verified ID number for this election."
-      });
-    }
 
     const token = createToken();
     const tokenHash = ethers.keccak256(ethers.toUtf8Bytes(token));
+    const issuedAt = new Date();
 
-    state.verifiedTcHashes[tcHash] = { issuedAt: nowIso(), wallet: voterAddress };
-    state.tcToWallet[tcHash] = voterAddress;
-    state.walletToTc[voterAddress] = tcHash;
-    state.tokens[token] = { tokenHash, issuedAt: nowIso(), wallet: voterAddress };
-    setState(state);
+    // If MySQL is enabled, enforce 1 TC ↔ 1 wallet with UNIQUE constraints + transaction.
+    if (mysqlStore.isEnabled()) {
+      try {
+        const contractAddress = await contract.getAddress();
+        await mysqlStore.issueTokenAndLinkVoter({
+          chainId,
+          contractAddress,
+          tcHash,
+          walletAddress: voterAddress,
+          token,
+          tokenHash,
+          issuedAt
+        });
+      } catch (e) {
+        if (e && e.code === "TC_ALREADY_VERIFIED") {
+          return res.status(409).json({ ok: false, error: e.message });
+        }
+        if (e && e.code === "WALLET_ALREADY_LINKED") {
+          return res.status(409).json({ ok: false, error: e.message });
+        }
+        // eslint-disable-next-line no-console
+        console.error(e);
+        return res.status(500).json({ ok: false, error: "Could not persist verification." });
+      }
+    } else {
+      // Fallback to local JSON state (demo). Not safe for concurrent writes.
+      const state = normalizeState(getState());
+      if (state.verifiedTcHashes[tcHash]) {
+        return res.status(409).json({
+          ok: false,
+          error: "This ID number has already been verified (only once allowed)."
+        });
+      }
+
+      // 1 TC = 1 cüzdan (seçim boyunca): aynı cüzdan başka TC ile tekrar doğrulama yapamasın
+      if (state.walletToTc?.[voterAddress]) {
+        return res.status(409).json({
+          ok: false,
+          error: "This wallet is already linked to a verified ID number for this election."
+        });
+      }
+
+      const issuedAtIso = issuedAt.toISOString();
+      state.verifiedTcHashes[tcHash] = { issuedAt: issuedAtIso, wallet: voterAddress };
+      state.tcToWallet[tcHash] = voterAddress;
+      state.walletToTc[voterAddress] = tcHash;
+      state.tokens[token] = { tokenHash, issuedAt: issuedAtIso, wallet: voterAddress };
+      setState(state);
+    }
 
     return res.json({
       ok: true,
@@ -238,16 +279,31 @@ async function main() {
         return res.status(400).json({ ok: false, error: "Wallet address is required." });
       }
 
-      const state = getState();
-      const record = normalizeState(state).tokens[token];
-      if (!record) {
-        return res.status(401).json({ ok: false, error: "Token not found." });
-      }
-      if (record.wallet && record.wallet !== voterAddress) {
-        return res.status(409).json({
-          ok: false,
-          error: "This token is linked to a different wallet address."
-        });
+      let record = null;
+      if (mysqlStore.isEnabled()) {
+        const contractAddress = await contract.getAddress();
+        record = await mysqlStore.getTokenRecord({ chainId, contractAddress, token });
+        if (!record) {
+          return res.status(401).json({ ok: false, error: "Token not found." });
+        }
+        if (record.walletAddress && record.walletAddress !== voterAddress) {
+          return res.status(409).json({
+            ok: false,
+            error: "This token is linked to a different wallet address."
+          });
+        }
+      } else {
+        const state = getState();
+        record = normalizeState(state).tokens[token];
+        if (!record) {
+          return res.status(401).json({ ok: false, error: "Token not found." });
+        }
+        if (record.wallet && record.wallet !== voterAddress) {
+          return res.status(409).json({
+            ok: false,
+            error: "This token is linked to a different wallet address."
+          });
+        }
       }
 
       const ended = await contract.electionEnded();
@@ -260,7 +316,8 @@ async function main() {
         return res.status(409).json({ ok: false, error: "This wallet has already voted." });
       }
 
-      const alreadyUsed = await contract.usedTokenHashes(record.tokenHash);
+      const tokenHashToUse = record.tokenHash;
+      const alreadyUsed = await contract.usedTokenHashes(tokenHashToUse);
       if (alreadyUsed) {
         return res.status(409).json({ ok: false, error: "This token has already been used." });
       }
@@ -268,7 +325,7 @@ async function main() {
       const contractAddress = await contract.getAddress();
       const msgHash = ethers.solidityPackedKeccak256(
         ["address", "uint256", "bytes32", "uint8", "address"],
-        [contractAddress, chainId, record.tokenHash, candidate, voterAddress]
+        [contractAddress, chainId, tokenHashToUse, candidate, voterAddress]
       );
       const signature = await wallet.signMessage(ethers.getBytes(msgHash));
 
@@ -276,7 +333,7 @@ async function main() {
         ok: true,
         contractAddress,
         chainId,
-        tokenHash: record.tokenHash,
+        tokenHash: tokenHashToUse,
         candidate,
         signature
       });
@@ -328,6 +385,7 @@ async function main() {
       const fresh = await deployNewElectionContract();
       // Off-chain doğrulama/token verisini de sıfırla (yeni seçim temiz başlasın)
       setState({ verifiedTcHashes: {}, tcToWallet: {}, walletToTc: {}, tokens: {} });
+      if (mysqlStore.isEnabled()) await mysqlStore.resetOffchainAll();
 
       return res.json({ ok: true, contractAddress: fresh.address });
     } catch (e) {
@@ -343,6 +401,17 @@ async function main() {
     }
 
     setState({ verifiedTcHashes: {}, tcToWallet: {}, walletToTc: {}, tokens: {} });
+    if (mysqlStore.isEnabled()) {
+      mysqlStore
+        .resetOffchainAll()
+        .then(() => res.json({ ok: true }))
+        .catch((e) => {
+          // eslint-disable-next-line no-console
+          console.error(e);
+          res.status(500).json({ ok: false, error: "Could not reset MySQL off-chain data." });
+        });
+      return;
+    }
     return res.json({ ok: true });
   });
 

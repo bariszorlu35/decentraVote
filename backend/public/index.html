@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="headerRight">
-        <button class="btn" id="mmBtn" type="button">Connect MetaMask</button>
+        <button class="btn" id="mmBtn" type="button">Connect Wallet</button>
         <div class="pill" id="chainPill">Connecting…</div>
       </div>
     </header>
@@ -118,6 +118,54 @@
         </div>
       </section>
     </main>
+
+    <!-- Wallet Connect Modal -->
+    <div class="modalOverlay hidden" id="walletModalOverlay" aria-hidden="true">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="walletModalTitle">
+        <div class="modalHeader">
+          <div>
+            <div class="modalTitle" id="walletModalTitle">Connect Wallet</div>
+            <div class="muted small" id="walletModalSub">
+              Choose MetaMask (real) or a demo wallet (mock) for local testing.
+            </div>
+          </div>
+          <button class="btn" id="walletModalClose" type="button">Close</button>
+        </div>
+
+        <div class="modalBody">
+          <div class="modalSection">
+            <div class="label">MetaMask</div>
+            <div class="muted small">
+              Connect your browser wallet to sign and send the on-chain vote transaction.
+            </div>
+            <div class="row">
+              <button class="btn primary" id="mmConnectOption" type="button">Connect MetaMask</button>
+            </div>
+          </div>
+
+          <div class="modalSection">
+            <div class="label">Demo Wallet (Mock)</div>
+            <div class="muted small">
+              A default mock account is created automatically in your browser. Useful for UI/demo without MetaMask.
+            </div>
+            <div class="row">
+              <label class="field">
+                <span class="label">Demo Account</span>
+                <select id="demoSelect"></select>
+              </label>
+              <button class="btn primary" id="demoConnectOption" type="button">Use Demo Wallet</button>
+            </div>
+            <div class="muted small">
+              Note: Demo wallet cannot send on-chain transactions unless you also connect MetaMask.
+            </div>
+          </div>
+        </div>
+
+        <div class="modalFooter">
+          <button class="btn danger hidden" id="walletDisconnect" type="button">Disconnect</button>
+        </div>
+      </div>
+    </div>
 
     <div class="toast hidden" id="toast"></div>
 

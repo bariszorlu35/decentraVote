@@ -1,6 +1,8 @@
 services:
   ganache:
-    image: trufflesuite/ganache:latest
+    # If Docker Hub is unreachable in your network, override with:
+    # GANACHE_IMAGE=... docker compose up --build
+    image: ${GANACHE_IMAGE:-trufflesuite/ganache:latest}
     command:
       [
         "--host",
@@ -15,12 +17,29 @@ services:
     ports:
       - "8545:8545"
 
+  mysql:
+    # Optional persistence for off-chain data (TC↔wallet + tokens)
+    # Override if Docker Hub is flaky in your network:
+    # MYSQL_IMAGE=... docker compose up --build
+    image: ${MYSQL_IMAGE:-mysql:8.0}
+    environment:
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-dvote}
+      - MYSQL_USER=${MYSQL_USER:-dvote}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-dvote}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-demo}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
   app:
     build:
       context: .
       dockerfile: backend/Dockerfile
       args:
-        NODE_IMAGE: ${NODE_IMAGE:-node:20-alpine}
+        # Default away from Docker Hub to reduce `registry-1.docker.io` 502/Bad Gateway failures.
+        # Override with: NODE_IMAGE=node:20-alpine docker compose up --build
+        NODE_IMAGE: ${NODE_IMAGE:-public.ecr.aws/docker/library/node:20-alpine}
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -32,10 +51,19 @@ services:
       # - RELAYER_PRIVATE_KEY=0x...
       # Demo admin şifresi (seçimi bitir/sıfırla gibi endpoint'ler için)
       - ADMIN_SECRET=${ADMIN_SECRET:-demo}
+      # MySQL (optional). If MYSQL_HOST is set, backend persists TC↔wallet + token records in MySQL.
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-dvote}
+      - MYSQL_USER=${MYSQL_USER:-dvote}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-dvote}
     ports:
       - "3000:3000"
     depends_on:
       - ganache
+      - mysql
     volumes:
       - ./backend/data:/app/backend/data
 
+volumes:
+  mysql_data:
